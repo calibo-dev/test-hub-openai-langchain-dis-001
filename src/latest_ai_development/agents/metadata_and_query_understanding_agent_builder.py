@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from langchain.agents import create_agent
+from langchain_core.tools import BaseTool
 
 from latest_ai_development.config.settings import get_stages_config
 from latest_ai_development.llm.llm_factory import get_fallback_llms, get_llm
@@ -11,27 +12,33 @@ from latest_ai_development.llm.model_attempt_logging import (
     ModelAttemptLoggingMiddleware,
     get_model_attempts,
 )
-from latest_ai_development.prompts.prompt_builder import build_research_system_prompt
+from latest_ai_development.prompts.prompt_builder import (
+    build_agent_system_prompt,
+    build_metadata_and_query_understanding_user_prompt,
+)
 from latest_ai_development.tools.tool_registry import get_tools
 
 
-def build_research_agent():
-    """
-    Build the research stage agent loop.
+def _select_tools(stage_cfg: dict[str, Any]) -> list[BaseTool]:
+    configured = stage_cfg.get("tool_names") or []
+    if not configured:
+        return []
 
-    The agent lets the model decide when to call registered tools and stops
-    when the model produces a final research note response.
-    """
-    stages_config = get_stages_config()
-    stage_cfg = stages_config.get("research")
+    desired = {name.strip() for name in configured if isinstance(name, str) and name.strip()}
+    return [tool for tool in get_tools() if tool.name in desired]
+
+
+def build_metadata_and_query_understanding_agent():
+    stages_cfg = get_stages_config()
+    stage_cfg = stages_cfg.get("metadata_and_query_understanding_agent")
 
     if not stage_cfg:
-        raise ValueError("Missing 'research' configuration in stages.yaml")
+        raise ValueError("Missing 'metadata_and_query_understanding_agent' configuration in stages.yaml")
 
-    tools = get_tools() if stage_cfg.get("use_tools", True) else []
-    system_prompt = build_research_system_prompt(stage_cfg)
+    tools = _select_tools(stage_cfg)
+    system_prompt = build_agent_system_prompt(stage_cfg)
     model_config = stage_cfg.get("model")
-    primary_attempt, fallback_attempts = get_model_attempts("research", model_config)
+    primary_attempt, fallback_attempts = get_model_attempts("metadata_and_query_understanding_agent", model_config)
     primary_llm = get_llm(model_config, section="primary")
     fallback_llms = get_fallback_llms(model_config)
 
@@ -53,16 +60,11 @@ def build_research_agent():
         tools=tools,
         system_prompt=system_prompt,
         middleware=middleware,
-        name="research_agent",
+        name="metadata_and_query_understanding_agent",
     )
 
 
 def extract_final_message_text(result: dict[str, Any]) -> str:
-    """
-    Extract plain text from a LangChain agent result.
-
-    Supports string message content and provider-standard content blocks.
-    """
     messages = result.get("messages") or []
     if not messages:
         return ""

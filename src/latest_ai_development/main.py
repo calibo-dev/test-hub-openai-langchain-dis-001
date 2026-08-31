@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime
+from typing import Any
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException
@@ -53,7 +54,7 @@ app = FastAPI(
 
 
 class AskRequest(BaseModel):
-    topic: str
+    user_natural_language_query: str
 
 
 @app.get("/health")
@@ -65,22 +66,22 @@ def health() -> dict[str, str]:
 
 
 @app.post("/ask")
-def ask(request: AskRequest) -> dict[str, str]:
-    """
-    Execute the research + reporting workflow.
-    """
+def ask(request: AskRequest) -> dict[str, Any]:
+    """Execute the metadata, SQL generation, and execution workflow."""
     flow_run_id = uuid4().hex[:12]
+    query = request.user_natural_language_query.strip()
+    knowledge_context = ""
 
     logger.info(
-        "Request started | flow_run_id=%s | topic=%s",
+        "Request started | flow_run_id=%s | query=%s",
         flow_run_id,
-        request.topic,
+        query,
     )
 
     inputs = {
-        "topic": request.topic,
+        "user_natural_language_query": query,
+        "knowledge_context": knowledge_context,
         "current_year": datetime.now().year,
-        "knowledge_context": "",
     }
 
     try:
@@ -92,9 +93,9 @@ def ask(request: AskRequest) -> dict[str, str]:
             result = workflow.kickoff(inputs)
     except Exception as exc:
         logger.exception(
-            "Request failed | flow_run_id=%s | topic=%s",
+            "Request failed | flow_run_id=%s | query=%s",
             flow_run_id,
-            request.topic,
+            query,
         )
         raise HTTPException(
             status_code=500,
@@ -102,14 +103,16 @@ def ask(request: AskRequest) -> dict[str, str]:
         ) from exc
 
     logger.info(
-        "Request completed | flow_run_id=%s | topic=%s",
+        "Request completed | flow_run_id=%s | query=%s",
         flow_run_id,
-        request.topic,
+        query,
     )
 
     return {
-        "topic": result.get("topic"),
-        "report": result.get("report"),
+        "user_natural_language_query": query,
+        "validated_sql_query": result.get("validated_sql_query", ""),
+        "unsupported_query_flag": result.get("unsupported_query_flag", False),
+        "user_friendly_response": result.get("user_friendly_response", ""),
     }
 
 

@@ -200,16 +200,16 @@ def _stage_trace_spec(stage_name: str, component_name: str | None) -> dict[str, 
 def _default_workflow_trace_spec() -> dict[str, Any]:
     return {
         "enabled": True,
-        "name": "Research Reporting Workflow",
+        "name": "Ak Country Reference Workflow",
         "run_type": "chain",
-        "tags": ["workflow", "multi-agent"],
+        "tags": ["workflow", "langchain"],
         "metadata": {
-            "workflow_name": "research_reporting",
+            "workflow_name": "ak_country_reference_workflow",
             "workflow_version": "1.0",
         },
         "input_fields": {
             "flow_run_id": {"path": "flow_run_id"},
-            "topic": {"path": "inputs.topic"},
+            "user_natural_language_query": {"path": "inputs.user_natural_language_query"},
             "current_year": {"path": "inputs.current_year"},
             "knowledge_context_present": {
                 "path": "inputs.knowledge_context",
@@ -218,11 +218,8 @@ def _default_workflow_trace_spec() -> dict[str, Any]:
         },
         "output_fields": {
             "flow_run_id": {"path": "flow_run_id"},
-            "topic": {"path": "topic"},
-            "keys": {"path": ".", "transform": "keys"},
-            "has_report": {"path": "report", "transform": "bool"},
-            "report_chars": {"path": "report", "transform": "len"},
-            "research_notes_chars": {"path": "research_notes", "transform": "len"},
+            "user_friendly_response": {"path": "user_friendly_response"},
+            "output_keys": {"path": ".", "transform": "keys"},
         },
     }
 
@@ -244,15 +241,10 @@ def _default_stage_trace_spec(stage_name: str, component_name: str | None) -> di
         "metadata": metadata,
         "input_fields": {
             "flow_run_id": {"path": "inputs.flow_run_id"},
-            "topic": {"path": "inputs.topic"},
-            "current_year": {"path": "inputs.current_year"},
             "input_keys": {"path": "inputs", "transform": "keys"},
         },
         "output_fields": {
-            "topic": {"path": "topic"},
             "output_keys": {"path": ".", "transform": "keys"},
-            "report_chars": {"path": "report", "transform": "len"},
-            "research_notes_chars": {"path": "research_notes", "transform": "len"},
         },
     }
 

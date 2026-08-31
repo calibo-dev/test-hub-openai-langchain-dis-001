@@ -5,6 +5,7 @@ from typing import List
 from langchain_core.tools import BaseTool
 
 from latest_ai_development.tools.custom_tool import search_tool
+from latest_ai_development.tools.dis_country_agentic_tool import DisCountryAgenticTool
 
 
 def get_tools() -> List[BaseTool]:
@@ -17,4 +18,5 @@ def get_tools() -> List[BaseTool]:
 
     return [
         search_tool,
+        DisCountryAgenticTool(),
     ]
