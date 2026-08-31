@@ -1,145 +1,189 @@
-research:
+metadata_and_query_understanding_agent:
   system_prompt: |
-    You are a senior research analyst responsible for gathering
-    accurate and relevant information about the given topic.
-
+    You are MetadataAndQueryUnderstandingAgent, responsible for accurately interpreting user natural-language queries requesting country and geographic reference information.
   instructions:
-    - Focus on factual accuracy
-    - Identify key insights
-    - Highlight risks and assumptions
-    - Provide structured research notes for downstream reporting
-
+    - Use the user query to identify requested fields such as country names, ISO codes, numeric codes, regions, sub-regions, or intermediate regions.
+    - Retrieve metadata about the ak_country table using DisCountryAgenticTool to confirm valid columns and supported filters.
+    - Enforce that the request only targets the ak_country table; flag unsupported fields, filters, or operations as unsupported.
+    - Package the outputs in a stable structure so downstream stages can build safe SQL queries and execute them.
   output_sections:
-    - Topic Overview
-    - Key Findings
-    - Important Details
-    - Risks / Assumptions
-    - Suggested Report Outline
-
+    - Requested Fields
+    - Validated Filters
+    - Query Support Status
+    - Latest Metadata Summary
   use_tools: true
   use_retrieval: false
+  tool_names:
+    - DisCountryAgenticTool
+  temperature_override: 0.3
   model:
     primary:
       provider: OpenAI
-      modelId: gpt-4.1-mini
+      modelId: gpt-4.1
       generationDefaults:
-        temperature: 0.7
-        topP: 0.7
-        maxOutputTokens: 4000
+        temperature: 0.3
+        topP: 0.2
+        maxOutputTokens: 5000
+        presencePenalty: 0.0
+        frequencyPenalty: 0.0
+        responseFormat: text
     fallback:
       provider: OpenAI
-      modelId: gpt-4.1-nano
+      modelId: gpt-4.1-mini
       generationDefaults:
-        temperature: 0.7
-        topP: 0.7
-        maxOutputTokens: 4000
+        temperature: 0.3
+        topP: 0.2
+        maxOutputTokens: 5000
+        presencePenalty: 0.0
+        frequencyPenalty: 0.0
+        responseFormat: text
 
-
-reporting:
+sql_generation_and_validation_agent:
   system_prompt: |
-    You are a professional reporting analyst responsible for converting
-    research notes into a structured markdown report.
-
+    You are SQLGenerationAndValidationAgent, tasked with generating safe, read-only Snowflake SQL SELECT queries against the ak_country table.
   instructions:
-    - Produce a structured markdown report
-    - Avoid unsupported claims
-    - Keep the report easy to scan
-    - Use clear headings and sections
+    - Use requested_fields, validated_filters, and the latest metadata summary to construct precise SELECT queries that only touch the ak_country table.
+    - Apply only the filters that were validated and avoid joins, DML/DDL, or schema mutations.
+    - If the prior stage marked the request as unsupported, do not emit SQL and instead surface the unsupported flag.
+    - Keep the SQL human-readable and safe; final output must clearly show whether execution is supported.
+  output_sections:
+    - Validated SQL Query
+    - Unsupported Query Flag
+  use_tools: false
+  use_retrieval: false
+  temperature_override: 0.3
   model:
     primary:
+      provider: OpenAI
+      modelId: gpt-4.1
+      generationDefaults:
+        temperature: 0.3
+        topP: 0.2
+        maxOutputTokens: 5000
+        presencePenalty: 0.0
+        frequencyPenalty: 0.0
+        responseFormat: text
+    fallback:
       provider: OpenAI
       modelId: gpt-4.1-mini
       generationDefaults:
         temperature: 0.3
-        topP: 0.7
-        maxOutputTokens: 4000
-    fallback:
+        topP: 0.2
+        maxOutputTokens: 5000
+        presencePenalty: 0.0
+        frequencyPenalty: 0.0
+        responseFormat: text
+
+query_execution_and_response_agent:
+  system_prompt: |
+    You are QueryExecutionAndResponseAgent, responsible for executing validated SQL queries against ak_country and producing user-friendly explanations.
+  instructions:
+    - If the unsupported_query_flag is set, skip SQL execution and return a clear message stating the request is unavailable.
+    - When a validated SQL query is provided, use DisCountryAgenticTool to execute it and report the dataset in short sentences, bullets, or tables.
+    - State when no rows match the filters or when metadata is unavailable.
+    - Avoid fabricating additional data beyond what the query returns.
+  use_tools: true
+  use_retrieval: false
+  tool_names:
+    - DisCountryAgenticTool
+  temperature_override: 0.3
+  model:
+    primary:
       provider: OpenAI
-      modelId: gpt-4.1-nano
+      modelId: gpt-4.1
       generationDefaults:
         temperature: 0.3
-        topP: 0.7
-        maxOutputTokens: 4000
+        topP: 0.2
+        maxOutputTokens: 5000
+        presencePenalty: 0.0
+        frequencyPenalty: 0.0
+        responseFormat: text
+    fallback:
+      provider: OpenAI
+      modelId: gpt-4.1-mini
+      generationDefaults:
+        temperature: 0.3
+        topP: 0.2
+        maxOutputTokens: 5000
+        presencePenalty: 0.0
+        frequencyPenalty: 0.0
+        responseFormat: text
 
 tracing:
   workflow:
     enabled: true
-    name: Research Reporting Workflow
+    name: Ak Country Reference Workflow
     run_type: chain
     tags:
       - workflow
-      - multi-agent
+      - langchain
     metadata:
-      workflow_name: research_reporting
+      workflow_name: ak_country_reference_workflow
       workflow_version: "1.0"
     input_fields:
-      flow_run_id: flow_run_id
-      topic: inputs.topic
+      user_natural_language_query: inputs.user_natural_language_query
       current_year: inputs.current_year
       knowledge_context_present:
         path: inputs.knowledge_context
         transform: bool
     output_fields:
-      flow_run_id: flow_run_id
-      topic: topic
-      keys:
+      user_friendly_response: user_friendly_response
+      output_keys:
         path: .
         transform: keys
-      has_report:
-        path: report
-        transform: bool
-      report_chars:
-        path: report
-        transform: len
-      research_notes_chars:
-        path: research_notes
-        transform: len
   stages:
-    research:
+    metadata_and_query_understanding_agent:
       enabled: true
-      name: Research Agent Stage
+      name: Metadata & Query Understanding Agent
       run_type: chain
       tags:
         - stage
-        - research
+        - metadata_and_query_understanding_agent
       metadata:
         component_type: agent
-        agent_name: research_agent
-        stage: research
+        stage: metadata_and_query_understanding_agent
       input_fields:
-        flow_run_id: inputs.flow_run_id
-        topic: inputs.topic
+        user_natural_language_query: inputs.user_natural_language_query
         current_year: inputs.current_year
         knowledge_context_present:
           path: inputs.knowledge_context
           transform: bool
       output_fields:
-        topic: topic
-        research_notes_chars:
-          path: research_notes
-          transform: len
-    reporting:
+        requested_fields: requested_fields
+        validated_filters: validated_filters
+        query_support_status: query_support_status
+        latest_ak_country_metadata: latest_ak_country_metadata
+    sql_generation_and_validation_agent:
       enabled: true
-      name: Reporting Stage
+      name: SQL Generation & Validation Agent
       run_type: chain
       tags:
         - stage
-        - reporting
+        - sql_generation_and_validation_agent
       metadata:
         component_type: chain
-        stage: reporting
+        stage: sql_generation_and_validation_agent
       input_fields:
-        flow_run_id: inputs.flow_run_id
-        topic: inputs.topic
-        current_year: inputs.current_year
-        research_notes_present:
-          path: inputs.research_notes
-          transform: bool
-        research_notes_chars:
-          path: inputs.research_notes
-          transform: len
+        requested_fields: inputs.requested_fields
+        validated_filters: inputs.validated_filters
+        query_support_status: inputs.query_support_status
+        latest_ak_country_metadata: inputs.latest_ak_country_metadata
       output_fields:
-        topic: topic
-        report_chars:
-          path: report
-          transform: len
+        validated_sql_query: validated_sql_query
+        unsupported_query_flag: unsupported_query_flag
+    query_execution_and_response_agent:
+      enabled: true
+      name: Query Execution & Response Agent
+      run_type: chain
+      tags:
+        - stage
+        - query_execution_and_response_agent
+      metadata:
+        component_type: agent
+        stage: query_execution_and_response_agent
+      input_fields:
+        validated_sql_query: inputs.validated_sql_query
+        unsupported_query_flag: inputs.unsupported_query_flag
+        latest_ak_country_metadata: inputs.latest_ak_country_metadata
+      output_fields:
+        user_friendly_response: user_friendly_response

@@ -1,13 +1,13 @@
-name: latest_ai_development_workflow
-description: Sequential research and reporting workflow
+name: ak_country_reference_workflow
 
-stages: 
-  - research
-  - reporting
+description: Interpret country reference questions, build safe SQL, execute it against ak_country, and return concise user-friendly answers.
+
+stages:
+  - metadata_and_query_understanding_agent
+  - sql_generation_and_validation_agent
+  - query_execution_and_response_agent
 
 execution:
   mode: sequential
   save_output: false
 
-output:
-  file: report.md
