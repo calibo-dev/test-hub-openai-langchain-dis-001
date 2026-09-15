@@ -1,0 +1,19 @@
+# Agents configuration based on the design
+
+agents:
+  - name: QueryInterpreter
+    description: "Interprets user queries and generates safe SQL queries."
+    type: langchain.agent
+    tools:
+      - name: SnowflakeDB
+        description: "Executes SQL queries on the ak_country table in Snowflake."
+  - name: SQLExecutor
+    description: "Executes SQL queries and returns results."
+    type: langchain.agent
+    tools:
+      - name: SnowflakeDB
+        description: "Executes SQL queries on the ak_country table in Snowflake."
+  - name: ResponseFormatter
+    description: "Formats query results into clear, concise, and user-friendly responses."
+    type: langchain.agent
+    tools: []
