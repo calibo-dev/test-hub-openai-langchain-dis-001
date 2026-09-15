@@ -1,13 +1,13 @@
-name: latest_ai_development_workflow
-description: Sequential research and reporting workflow
+name: country_reference_retrieval_workflow
+description: |
+  This multi-agent system enables users to retrieve accurate country and geographic reference information from the Snowflake ak_country table using natural language queries without requiring SQL knowledge. It ensures data accuracy, security, and compliance by leveraging up-to-date metadata and strictly enforcing read-only access limited to the ak_country table. The system interprets user queries, generates safe SQL, executes queries, and returns clear, concise, and user-friendly responses, explicitly indicating when requested data is unavailable.
 
-stages: 
-  - research
-  - reporting
+stages:
+  - metadata_and_query_understanding_agent
+  - sql_generation_and_validation_agent
+  - query_execution_and_response_agent
 
 execution:
   mode: sequential
   save_output: false
 
-output:
-  file: report.md
